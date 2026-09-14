@@ -1,42 +1,48 @@
-.summary-card{
-    display:flex;
-    align-items:center;
-    gap:18px;
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 
-    background:white;
-    padding:20px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+  padding: 20px;
 
-    border-radius:18px;
+  border-radius: var(--radius-lg, 18px);
 
-    box-shadow:0 10px 25px rgba(0,0,0,.08);
+  box-shadow: var(--shadow-md, 0 10px 25px rgba(0, 0, 0, 0.08));
 
-    transition:.3s;
+  transition: 0.25s;
 }
 
-.summary-card:hover{
-    transform:translateY(-5px);
+.summary-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg, 0 15px 30px rgba(0, 0, 0, 0.12));
 }
 
-.summary-icon{
-    width:65px;
-    height:65px;
+.summary-icon {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
 
-    border-radius:50%;
+  border-radius: 50%;
 
-    display:flex;
-    justify-content:center;
-    align-items:center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 
-    color:white;
-    font-size:28px;
+  color: white;
+  font-size: 24px;
 }
 
-.summary-card h4{
-    margin:0;
-    color:#777;
+.summary-card h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #777);
 }
 
-.summary-card h2{
-    margin-top:8px;
-    color:#222;
+.summary-card h2 {
+  margin-top: 6px;
+  font-size: 22px;
+  color: var(--text-primary, #222);
 }

@@ -17,7 +17,7 @@ ChartJS.register(
   Legend
 );
 
-function BarChart({ expenses }) {
+function BarChart({ expenses, dark = true }) {
 
   const totals = {};
 
@@ -53,6 +53,14 @@ function BarChart({ expenses }) {
 
   };
 
+  // Axis/legend colors must adapt to the active theme — previously these
+  // were hardcoded to light-on-dark colors (#fff/#CBD5E1), which made the
+  // chart unreadable once the dashboard had an actual light theme to
+  // switch to.
+  const tickColor = dark ? "#CBD5E1" : "#334155";
+  const gridColor = dark ? "#334155" : "#E2E8F0";
+  const legendColor = dark ? "#fff" : "#0f172a";
+
   return (
 
     <div className="chart-card">
@@ -66,25 +74,25 @@ function BarChart({ expenses }) {
     plugins: {
       legend: {
         labels: {
-          color: "#fff"
+          color: legendColor
         }
       }
     },
     scales: {
       x: {
         ticks: {
-          color: "#CBD5E1"
+          color: tickColor
         },
         grid: {
-          color: "#334155"
+          color: gridColor
         }
       },
       y: {
         ticks: {
-          color: "#CBD5E1"
+          color: tickColor
         },
         grid: {
-          color: "#334155"
+          color: gridColor
         }
       }
     }

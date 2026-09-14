@@ -12,6 +12,8 @@ function Signup() {
     password: ""
   });
 
+  const [loading, setLoading] = useState(false);
+
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -25,9 +27,11 @@ function Signup() {
 
     e.preventDefault();
 
-    const res = await API.post("/signup", form);
+    setLoading(true);
 
-    if (res.data === "Signup successful") {
+    try {
+
+      await API.post("/signup", form);
 
       toast.success("🎉 Account Created Successfully!");
 
@@ -35,13 +39,17 @@ function Signup() {
         navigate("/");
       }, 1500);
 
-    } else if (res.data === "User already exists") {
+    } catch (err) {
 
-      toast.warning("⚠️ Email Already Registered");
+      const message =
+        err.response?.data?.message ||
+        "❌ Server not responding. Please try again.";
 
-    } else {
+      toast.error(message);
 
-      toast.error(res.data);
+    } finally {
+
+      setLoading(false);
 
     }
 
@@ -91,8 +99,8 @@ function Signup() {
             onChange={handleChange}
           />
 
-          <button className="auth-btn">
-            Create Account
+          <button className="auth-btn" disabled={loading}>
+            {loading ? "⏳ Creating Account..." : "Create Account"}
           </button>
 
         </form>

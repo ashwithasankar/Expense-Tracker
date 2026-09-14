@@ -1,180 +1,62 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const cors = require("cors");
 require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+
+const connectDB = require("./config/db");
+const authRoutes = require("./routes/authRoutes");
+const expenseRoutes = require("./routes/expenseRoutes");
+const budgetRoutes = require("./routes/budgetRoutes");
+const savingsGoalRoutes = require("./routes/savingsGoalRoutes");
+const { notFound, errorHandler } = require("./middleware/errorHandler");
+
+// Fail fast if required environment variables are missing, instead of
+// starting the server and failing confusingly on the first request.
+const requiredEnvVars = ["MONGODB_URI", "JWT_SECRET"];
+const missingEnvVars = requiredEnvVars.filter((key) => !process.env[key]);
+if (missingEnvVars.length > 0) {
+  console.error(
+    `Missing required environment variable(s): ${missingEnvVars.join(
+      ", "
+    )}. Add them to server/.env before starting the server.`
+  );
+  process.exit(1);
+}
 
 const app = express();
 
-app.use(express.json());
 app.use(cors());
+app.use(express.json());
 
-/* ================= DB CONNECT ================= */
-
-mongoose
-  .connect(process.env.MONGODB_URI)
-  .then(() => console.log("✅ MongoDB Atlas Connected"))
-  .catch((err) => console.log("❌ DB Error:", err));
-
-/* ================= MODELS ================= */
-
-const User = mongoose.model("User", {
-  name: String,
-  email: String,
-  password: String,
-  budget: {
-    type: Number,
-    default: 0,
-  },
-});
-
-const Expense = mongoose.model("Expense", {
-  title: String,
-  amount: Number,
-  category: {
-    type: String,
-    default: "Others",
-  },
-  userId: String,
-  date: {
-    type: Date,
-    default: Date.now,
-  },
-});
-
-/* ================= TEST ================= */
+connectDB();
 
 app.get("/", (req, res) => {
-  res.send("Expense Tracker Backend Running 🚀");
+  res.status(200).json({ success: true, message: "SpendWide API running" });
 });
 
-/* ================= AUTH ================= */
+// Auth routes mounted at "/" so paths stay POST /signup, POST /login
+// (unchanged from the original app.js), plus a new GET /me.
+app.use("/", authRoutes);
 
-// Signup
-app.post("/signup", async (req, res) => {
-  const { name, email, password } = req.body;
+// Expense routes mounted at "/" — the router itself defines the full
+// paths (GET /expenses, POST /add-expense, etc.) to preserve the
+// existing frontend contract.
+app.use("/", expenseRoutes);
 
-  const existingUser = await User.findOne({ email });
+// Budget routes mounted at "/budget" -> GET /budget, PUT /budget
+// (replaces the old, insecure GET/PUT /budget/:email).
+app.use("/budget", budgetRoutes);
 
-  if (existingUser) {
-    return res.send("User already exists");
-  }
+// Savings goals: POST/GET /savings-goals, GET/PUT/DELETE /savings-goals/:id,
+// POST /savings-goals/:id/contribute. New feature, no legacy path to preserve.
+app.use("/savings-goals", savingsGoalRoutes);
 
-  await User.create({
-    name,
-    email,
-    password,
-  });
-
-  res.send("Signup successful");
-});
-
-// Login
-app.post("/login", async (req, res) => {
-  const { email, password } = req.body;
-
-  const user = await User.findOne({ email });
-
-  if (!user) {
-    return res.send("User not found");
-  }
-
-  if (user.password !== password) {
-    return res.send("Wrong password");
-  }
-
-  res.send("Login successful");
-});
-
-/* ================= EXPENSE ================= */
-
-// Add Expense
-app.post("/add-expense", async (req, res) => {
-  const { title, amount, category, userId, date } = req.body;
-
-  await Expense.create({
-    title,
-    amount,
-    category,
-    userId,
-    date,
-  });
-
-  res.send("Expense added");
-});
-
-// Get Expenses
-app.get("/expenses", async (req, res) => {
-  const userId = req.query.userId;
-
-  const expenses = await Expense.find({ userId }).sort({
-    date: -1,
-  });
-
-  res.json(expenses);
-});
-
-// Update Expense
-app.put("/update-expense/:id", async (req, res) => {
-  const { title, amount, category, date } = req.body;
-
-  await Expense.findByIdAndUpdate(
-    req.params.id,
-    {
-      title,
-      amount,
-      category,
-      date,
-    },
-    { new: true }
-  );
-
-  res.send("Expense updated");
-});
-
-// Delete Expense
-app.delete("/delete-expense/:id", async (req, res) => {
-  await Expense.findByIdAndDelete(req.params.id);
-
-  res.send("Expense deleted");
-});
-
-/* ================= BUDGET ================= */
-
-// Get Budget
-app.get("/budget/:email", async (req, res) => {
-  const user = await User.findOne({
-    email: req.params.email,
-  });
-
-  if (!user) {
-    return res.json({ budget: 0 });
-  }
-
-  res.json({
-    budget: user.budget || 0,
-  });
-});
-
-// Update Budget
-app.put("/budget/:email", async (req, res) => {
-  const { budget } = req.body;
-
-  await User.findOneAndUpdate(
-    {
-      email: req.params.email,
-    },
-    {
-      budget,
-    }
-  );
-
-  res.send("Budget Updated");
-});
-
-/* ================= SERVER ================= */
+app.use(notFound);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
-
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on Port ${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
+
+module.exports = app;

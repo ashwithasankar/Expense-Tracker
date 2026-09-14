@@ -1,0 +1,35 @@
+.budget-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 16px;
+}
+
+.budget-alert-icon {
+  display: flex;
+  font-size: 14px;
+}
+
+.level-notice {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.level-warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+
+.level-critical {
+  background: rgba(249, 115, 22, 0.18);
+  color: #f97316;
+}
+
+.level-exceeded {
+  background: rgba(239, 68, 68, 0.18);
+  color: #ef4444;
+}

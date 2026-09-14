@@ -13,7 +13,7 @@ ChartJS.register(
   Legend
 );
 
-function PieChart({ expenses }) {
+function PieChart({ expenses, dark = true }) {
 
   const totals = {};
 
@@ -59,6 +59,13 @@ function PieChart({ expenses }) {
         options={{
           responsive: true,
           maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: {
+                color: dark ? "#fff" : "#0f172a",
+              },
+            },
+          },
         }}
       />
     </div>

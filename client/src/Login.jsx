@@ -32,33 +32,24 @@ function Login() {
 
       const res = await API.post("/login", form);
 
-      if (res.data === "Login successful") {
+      const { token, user } = res.data.data;
 
-        toast.success("🎉 Login Successful!");
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
 
-        localStorage.setItem("userId", form.email);
+      toast.success("🎉 Login Successful!");
 
-        setTimeout(() => {
-          navigate("/dashboard");
-        }, 1500);
-
-      } else if (res.data === "Wrong password") {
-
-        toast.error("❌ Wrong Password");
-
-      } else if (res.data === "User not found") {
-
-        toast.error("❌ User Not Found");
-
-      } else {
-
-        toast.warning(res.data);
-
-      }
+      setTimeout(() => {
+        navigate("/dashboard");
+      }, 1500);
 
     } catch (err) {
 
-      toast.error("❌ Server not responding. Please try again.");
+      const message =
+        err.response?.data?.message ||
+        "❌ Server not responding. Please try again.";
+
+      toast.error(message);
 
     } finally {
 

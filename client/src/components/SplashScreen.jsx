@@ -10,7 +10,7 @@ function SplashScreen() {
           💰
         </div>
 
-        <h1>Expense Tracker</h1>
+        <h1>SpendWise</h1>
 
         <p>Track Smart • Save More</p>
 

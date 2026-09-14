@@ -1,10 +1,18 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 
 import Login from "./Login";
 import Signup from "./Signup";
 import Dashboard from "./Dashboard";
 import SplashScreen from "./components/SplashScreen";
+
+// Keeps unauthenticated visitors from landing on /dashboard directly
+// (e.g. by URL) now that the backend requires a valid token on every
+// expense/budget request anyway.
+function PrivateRoute({ children }) {
+  const token = localStorage.getItem("token");
+  return token ? children : <Navigate to="/" replace />;
+}
 
 function App() {
 
@@ -33,7 +41,14 @@ function App() {
 
         <Route path="/signup" element={<Signup />} />
 
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route
+          path="/dashboard"
+          element={
+            <PrivateRoute>
+              <Dashboard />
+            </PrivateRoute>
+          }
+        />
 
       </Routes>
 

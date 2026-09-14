@@ -1,12 +1,28 @@
-
-import PieChart from "./components/PieChart"; import { FaWallet, FaCalendarDay, FaSignOutAlt } from "react-icons/fa";
+import PieChart from "./components/PieChart";
+import BarChart from "./components/BarChart";
+import { FaWallet, FaCalendarDay, FaSignOutAlt, FaPiggyBank, FaCoins } from "react-icons/fa";
 import SummaryCard from "./components/SummaryCard";
 import ExpenseCard from "./components/ExpenseCard";
-import { useEffect, useState } from "react";
+import FinancialHealthCard from "./components/FinancialHealthCard";
+import SmartInsights from "./components/SmartInsights";
+import SavingsGoals from "./components/SavingsGoals";
+import SpendingStreak from "./components/SpendingStreak";
+import BudgetAlertBanner from "./components/BudgetAlertBanner";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import BarChart from "./components/BarChart";
+import { toast } from "react-toastify";
 import API from "./api";
 import "./Dashboard.css";
+
+import { generateInsights } from "./utils/financialInsights";
+import { computeFinancialHealth } from "./utils/financialHealth";
+import { computeSpendingStreak } from "./utils/spendingStreak";
+import {
+  computeDailyAllowance,
+  getBudgetAlertLevel,
+  totalForMonth,
+} from "./utils/budgetCalculations";
+
 function Dashboard() {
 
   const [expenses, setExpenses] = useState([]);
@@ -23,59 +39,95 @@ function Dashboard() {
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("All");
   const [editId, setEditId] = useState(null);
-  //const [budget, setBudget] = useState(10000);
   const [budget, setBudget] = useState(0);
-const [budgetInput, setBudgetInput] = useState("");
-const [isEditingBudget, setIsEditingBudget] = useState(false);
-const [darkMode, setDarkMode] = useState(
-  localStorage.getItem("theme") === "dark"
-);
-useEffect(() => {
+  const [budgetInput, setBudgetInput] = useState("");
+  const [isEditingBudget, setIsEditingBudget] = useState(false);
+  const [darkMode, setDarkMode] = useState(
+    localStorage.getItem("theme") === "dark"
+  );
 
-  if (darkMode) {
+  // Savings goals — fetched/managed here (like expenses/budget) so their
+  // real data can also feed the Financial Health score, rather than living
+  // only inside the SavingsGoals component.
+  const [savingsGoals, setSavingsGoals] = useState([]);
+  const [goalsLoading, setGoalsLoading] = useState(true);
 
-    document.body.classList.add("dark");
+  const currentUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      return null;
+    }
+  }, []);
 
-    localStorage.setItem("theme", "dark");
+  useEffect(() => {
 
-  } else {
+    if (darkMode) {
 
-    document.body.classList.remove("dark");
+      document.body.classList.add("dark");
 
-    localStorage.setItem("theme", "light");
+      localStorage.setItem("theme", "dark");
 
-  }
+    } else {
 
-}, [darkMode]);
+      document.body.classList.remove("dark");
+
+      localStorage.setItem("theme", "light");
+
+    }
+
+  }, [darkMode]);
   const navigate = useNavigate();
 
-  const userId = localStorage.getItem("userId");
+  // Identity now comes from the JWT (attached automatically by the API
+  // interceptor) rather than a client-supplied userId/email.
+  const token = localStorage.getItem("token");
 
   // FETCH EXPENSES
   const fetchExpenses = async () => {
-    const res = await API.get(`/expenses?userId=${userId}`);
-    setExpenses(res.data);
+    try {
+      const res = await API.get("/expenses");
+      setExpenses(res.data.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load expenses");
+    }
   };
   const fetchBudget = async () => {
 
-  const res = await API.get(`/budget/${userId}`);
-
-  setBudget(res.data.budget);
+    try {
+      const res = await API.get("/budget");
+      setBudget(res.data.data.budget);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load budget");
+    }
 
 };
 
+  const fetchSavingsGoals = async () => {
+    try {
+      setGoalsLoading(true);
+      const res = await API.get("/savings-goals");
+      setSavingsGoals(res.data.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load savings goals");
+    } finally {
+      setGoalsLoading(false);
+    }
+  };
+
 useEffect(() => {
 
-  if (!userId) {
+  if (!token) {
     navigate("/");
     return;
   }
 
   fetchExpenses();
   fetchBudget();
+  fetchSavingsGoals();
 
 // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [userId]);
+}, [token]);
 
   // HANDLE INPUT
   const handleChange = (e) => {
@@ -88,35 +140,58 @@ useEffect(() => {
   // ADD OR UPDATE
   const handleSubmit = async () => {
 
-    if (editId) {
-
-      await API.put(`/update-expense/${editId}`, form);
-
-      setEditId(null);
-
-    } else {
-
-      await API.post("/add-expense", {
-        ...form,
-        userId
-      });
-
+    if (!form.title || !form.amount) {
+      toast.error("Please enter a title and amount");
+      return;
     }
 
-    setForm({
-      title: "",
-      amount: "",
-      category: "Food",
-        date:new Date().toISOString().split("T")[0]
-    });
+    try {
 
-    fetchExpenses();
+      if (editId) {
+
+        await API.put(`/update-expense/${editId}`, form);
+        toast.success("Expense updated");
+
+        setEditId(null);
+
+      } else {
+
+        await API.post("/add-expense", form);
+        toast.success("Expense added");
+
+      }
+
+      setForm({
+        title: "",
+        amount: "",
+        category: "Food",
+          date:new Date().toISOString().split("T")[0]
+      });
+
+      fetchExpenses();
+
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save expense");
+    }
+
   };
 
   // DELETE
   const deleteExpense = async (id) => {
-    await API.delete(`/delete-expense/${id}`);
-    fetchExpenses();
+
+    const confirmed = window.confirm(
+      "Delete this expense? This cannot be undone."
+    );
+    if (!confirmed) return;
+
+    try {
+      await API.delete(`/delete-expense/${id}`);
+      toast.success("Expense deleted");
+      fetchExpenses();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to delete expense");
+    }
+
   };
 
   // EDIT
@@ -124,8 +199,13 @@ useEffect(() => {
 
     setForm({
       title: expense.title,
-      amount: expense.amount  ,
-    category: expense.category 
+      amount: expense.amount,
+      category: expense.category,
+      // Previously omitted here, which silently reset the expense's date
+      // to "today" on save. Now preserved like every other field.
+      date: expense.date
+        ? new Date(expense.date).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0]
     });
 
     setEditId(expense._id);
@@ -133,21 +213,74 @@ useEffect(() => {
 
   // LOGOUT
   const logout = () => {
-    localStorage.removeItem("userId");
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     navigate("/");
   };
       const saveBudget = async () => {
 
-  await API.put(`/budget/${userId}`, {
-    budget: Number(budgetInput)
-  });
+  try {
+    await API.put("/budget", {
+      budget: Number(budgetInput)
+    });
 
-  setBudget(Number(budgetInput));
+    setBudget(Number(budgetInput));
 
-  setBudgetInput("");
+    setBudgetInput("");
+    setIsEditingBudget(false);
+  } catch (err) {
+    toast.error(err.response?.data?.message || "Failed to save budget");
+  }
 
 };
 
+  // SAVINGS GOALS handlers
+  const createGoal = async ({ name, targetAmount }) => {
+    try {
+      await API.post("/savings-goals", { name, targetAmount });
+      toast.success("Savings goal created");
+      fetchSavingsGoals();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to create savings goal");
+    }
+  };
+
+  const editGoal = async (id, updates) => {
+    try {
+      await API.put(`/savings-goals/${id}`, updates);
+      toast.success("Savings goal updated");
+      fetchSavingsGoals();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update savings goal");
+    }
+  };
+
+  const deleteGoal = async (id) => {
+    const confirmed = window.confirm("Delete this savings goal? This cannot be undone.");
+    if (!confirmed) return;
+
+    try {
+      await API.delete(`/savings-goals/${id}`);
+      toast.success("Savings goal deleted");
+      fetchSavingsGoals();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to delete savings goal");
+    }
+  };
+
+  const contributeToGoal = async (id, amount) => {
+    try {
+      const res = await API.post(`/savings-goals/${id}/contribute`, { amount });
+      if (res.data?.data?.completed) {
+        toast.success(`🎉 Goal reached: ${res.data.data.name}!`);
+      } else {
+        toast.success("Contribution added");
+      }
+      fetchSavingsGoals();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to add contribution");
+    }
+  };
 
   const filteredExpenses = expenses.filter((expense) => {
 
@@ -174,20 +307,55 @@ useEffect(() => {
   const totalCategories = new Set(
     expenses.map((expense) => expense.category)
   ).size;
-  
-  const remainingBudget = budget - totalExpense;
 
-const percentage =
-  budget > 0
-    ? Math.min((totalExpense / budget) * 100, 100)
-    : 0;
+  const monthSpent = useMemo(() => totalForMonth(expenses), [expenses]);
+  const remainingBudget = budget - monthSpent;
+
+  const percentage =
+    budget > 0
+      ? Math.min((monthSpent / budget) * 100, 100)
+      : 0;
+
+  const budgetAlert = useMemo(
+    () => getBudgetAlertLevel({ budget, expenses }),
+    [budget, expenses]
+  );
+
+  const dailyAllowance = useMemo(
+    () => computeDailyAllowance({ budget, expenses }),
+    [budget, expenses]
+  );
+
+  const insights = useMemo(
+    () => generateInsights({ expenses, budget }),
+    [expenses, budget]
+  );
+
+  const health = useMemo(
+    () => computeFinancialHealth({ expenses, budget, savingsGoals }),
+    [expenses, budget, savingsGoals]
+  );
+
+  const streak = useMemo(
+    () => computeSpendingStreak({ expenses, budget }),
+    [expenses, budget]
+  );
+
+  const progressColor =
+    percentage < 70 ? "#10B981" : percentage < 90 ? "#F59E0B" : "#EF4444";
 
   return (
     <div className="dashboard">
 
      <div className="top-bar">
 
-  <h1>💰 Expense Tracker</h1>
+  <div className="brand">
+    <div className="brand-mark" role="img" aria-label="SpendWise">💰</div>
+    <div className="brand-text">
+      <h1>SpendWise</h1>
+      <p>{currentUser?.name ? `Welcome back, ${currentUser.name}` : "Your personal finance dashboard"}</p>
+    </div>
+  </div>
 
   <div className="top-buttons">
 
@@ -286,12 +454,7 @@ const percentage =
           className="progress-fill"
           style={{
             width: `${percentage}%`,
-            background:
-              percentage < 70
-                ? "#10B981"
-                : percentage < 90
-                ? "#F59E0B"
-                : "#EF4444"
+            background: progressColor,
           }}
         ></div>
 
@@ -300,6 +463,8 @@ const percentage =
       <h3>
         Remaining : ₹{remainingBudget}
       </h3>
+
+      <BudgetAlertBanner alert={budgetAlert} />
 
     </>
 
@@ -311,10 +476,35 @@ const percentage =
 
         <SummaryCard
           icon={<FaWallet />}
-          title="Total Expense"
-          value={`₹${totalExpense}`}
+          title="Total Spent"
+          value={`₹${monthSpent}`}
           color="#10B981"
         />
+
+        <SummaryCard
+          icon={"🎯"}
+          title="Monthly Budget"
+          value={budget > 0 ? `₹${budget}` : "Not set"}
+          color="#3B82F6"
+        />
+
+        <SummaryCard
+          icon={"🧮"}
+          title="Remaining Budget"
+          value={budget > 0 ? `₹${remainingBudget}` : "—"}
+          color={remainingBudget < 0 ? "#EF4444" : "#8B5CF6"}
+        />
+
+        <SummaryCard
+          icon={<FaCoins />}
+          title="Safe to Spend Today"
+          value={dailyAllowance.status === "ok" ? `₹${dailyAllowance.amount}` : "—"}
+          color="#F59E0B"
+        />
+
+      </div>
+
+      <div className="summary-grid secondary">
 
         <SummaryCard
           icon={<FaCalendarDay />}
@@ -337,7 +527,45 @@ const percentage =
           color="#F59E0B"
         />
 
+        <SummaryCard
+          icon={"📊"}
+          title="Lifetime Total"
+          value={`₹${totalExpense}`}
+          color="#06B6D4"
+        />
+
       </div>
+
+      <div className="section">
+        <div className="chart-grid">
+          <FinancialHealthCard health={health} />
+          <SmartInsights insights={insights} />
+        </div>
+      </div>
+
+      <div className="chart-grid">
+
+          <PieChart expenses={expenses} dark={darkMode} />
+
+          <BarChart expenses={expenses} dark={darkMode} />
+
+      </div>
+
+      <div className="section">
+        <SavingsGoals
+          goals={savingsGoals}
+          loading={goalsLoading}
+          onCreate={createGoal}
+          onEdit={editGoal}
+          onDelete={deleteGoal}
+          onContribute={contributeToGoal}
+        />
+      </div>
+
+      <div className="section">
+        <SpendingStreak streak={streak} />
+      </div>
+
       <div className="form-group">
 
         <input
@@ -380,14 +608,6 @@ const percentage =
         </button>
         </div>
 
-        <div className="chart-grid">
-
-          <PieChart expenses={expenses} />
-
-          <BarChart expenses={expenses} />
-
-        </div>
-
         <div className="search-filter">
 
           <input
@@ -413,7 +633,17 @@ const percentage =
         </div>
       <div className="expense-list">
 
-  {filteredExpenses.map((expense) => (
+  {filteredExpenses.length === 0 ? (
+    <div className="empty-state">
+      <FaPiggyBank size={22} style={{ marginBottom: 10, opacity: 0.6 }} />
+      <p>
+        {expenses.length === 0
+          ? "No expenses yet — add your first one above."
+          : "No expenses match your search/filter."}
+      </p>
+    </div>
+  ) : (
+    filteredExpenses.map((expense) => (
 
     <ExpenseCard
       key={expense._id}
@@ -422,7 +652,8 @@ const percentage =
       onDelete={deleteExpense}
     />
 
-  ))}
+  ))
+  )}
 
 </div>
 
@@ -431,4 +662,3 @@ const percentage =
 }
 
 export default Dashboard;
-        

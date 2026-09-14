@@ -1,0 +1,62 @@
+.insights-card {
+  padding: 24px;
+}
+
+.insights-empty {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin: 0;
+}
+
+.insights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.insight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-alt);
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.insight-icon {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  margin-top: 1px;
+}
+
+.tone-good .insight-icon {
+  background: rgba(16, 185, 129, 0.18);
+  color: #10b981;
+}
+
+.tone-warn .insight-icon {
+  background: rgba(245, 158, 11, 0.18);
+  color: #f59e0b;
+}
+
+.tone-bad .insight-icon {
+  background: rgba(239, 68, 68, 0.18);
+  color: #ef4444;
+}
+
+.tone-neutral .insight-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
